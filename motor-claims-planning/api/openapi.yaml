@@ -1,0 +1,1744 @@
+openapi: 3.0.3
+info:
+  title: Claims Express | Motor
+  version: 1.0.0
+  description: Implementation contract. All entities and policy rules are synthetic. Omit absent response fields.
+    JSON inputs reject unknown properties. Use same-origin writes and session-derived identities. All claim mutations
+    compare the supplied version and append an event in one transaction. See task READMEs for business rules.
+servers:
+- url: http://127.0.0.1:3000/api
+security:
+- sessionCookie: []
+paths:
+  /auth/register:
+    post:
+      operationId: registerCustomer
+      tags:
+      - Auth
+      summary: Create a customer, salted credentials, one demo motor policy and a fresh login session atomically
+      description: Create a customer, salted credentials, one demo motor policy and a fresh login session atomically.
+        Normalize username to lowercase. Duplicate username returns 409. Role is never an input.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Register'
+            example:
+              displayName: Demo River
+              username: river.demo
+              password: RiverDemo3!
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: claims_session=<opaque-token>; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/login:
+    post:
+      operationId: login
+      tags:
+      - Auth
+      summary: Verify seeded credentials
+      description: Verify seeded credentials. Use a generic 401 on failure. On success create a fresh two-hour
+        session and return the actor with a cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Login'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: claims_session=<opaque-token>; HttpOnly; SameSite=Strict; Path=/; Max-Age=7200
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/me:
+    get:
+      operationId: currentActor
+      tags:
+      - Auth
+      summary: Read the current actor and role from the session
+      description: Read the current actor and role from the session.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Actor'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - Auth
+      summary: Delete this session and clear its cookie
+      description: Delete this session and clear its cookie.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                properties:
+                  signedOut:
+                    type: boolean
+                    enum:
+                    - true
+                required:
+                - signedOut
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+              description: Clear claims_session with Max-Age=0 and same Path.
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /policies:
+    get:
+      operationId: listOwnPolicies
+      tags:
+      - Customer
+      summary: List vehicles and synthetic schedules owned by the signed-in customer
+      description: List vehicles and synthetic schedules owned by the signed-in customer.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Policy'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /drafts:
+    post:
+      operationId: startDraft
+      tags:
+      - Customer
+      summary: Start an editable report
+      description: Start an editable report. Reject foreign policy references.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Fields'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /drafts/{draftId}:
+    get:
+      operationId: getDraft
+      tags:
+      - Customer
+      summary: Read own saved fields, evidence IDs, computed coverage hint and missing fields
+      description: Read own saved fields, evidence IDs, computed coverage hint and missing fields.
+      parameters:
+      - in: path
+        name: draftId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editDraft
+      tags:
+      - Customer
+      summary: Merge supplied fields into the current version
+      description: Merge supplied fields into the current version. An empty patch is invalid. Recompute hints
+        and missing fields. A submitted draft is locked.
+      parameters:
+      - in: path
+        name: draftId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DraftPatch'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /drafts/{draftId}/photos:
+    post:
+      operationId: addPhoto
+      tags:
+      - Customer
+      summary: Append one synthetic JPEG or PNG up to 5 MiB
+      description: Append one synthetic JPEG or PNG up to 5 MiB. Verify content signature, store privately and
+        increment draft version.
+      parameters:
+      - in: path
+        name: draftId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/Upload'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: Photo exceeds size limit
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: Unsupported media
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /photos/{photoId}:
+    get:
+      operationId: readPhoto
+      tags:
+      - Customer or officer
+      summary: Serve the original image to its owner or to an officer inspecting the submitted claim
+      description: Serve the original image to its owner or to an officer inspecting the submitted claim. Send
+        actual image type and Cache-Control private, no-store.
+      parameters:
+      - in: path
+        name: photoId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      responses:
+        '200':
+          description: Success
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /chat:
+    post:
+      operationId: chat
+      tags:
+      - Customer
+      summary: Return guidance or proposed draft fields
+      description: Return guidance or proposed draft fields. Read only the authenticated policy and scoped draft.
+        No claim writes. The UI saves a validated proposal via the regular draft API after the customer asks to
+        prepare it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatInput'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResult'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: AI service unavailable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims:
+    post:
+      operationId: submit
+      tags:
+      - Customer
+      summary: Explicit report-page confirmation
+      description: Explicit report-page confirmation. Atomically freeze the owned draft, create a claim and append
+        its first event. Replaying a successful submission for the same draft returns its original claim.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Submit'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '200':
+          description: Already submitted. Same claim ID.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+    get:
+      operationId: listClaims
+      tags:
+      - Customer or officer
+      summary: Customer sees own claims
+      description: Customer sees own claims. Officer defaults to open claims across the queue. Priority high first,
+        then submittedAt ascending, then ID ascending.
+      parameters:
+      - in: query
+        name: view
+        schema:
+          type: string
+          enum:
+          - open
+          - all
+      - in: query
+        name: status
+        schema:
+          $ref: '#/components/schemas/Status'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Summary'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{claimId}:
+    get:
+      operationId: getClaim
+      tags:
+      - Customer or officer
+      summary: Return own claim or officer detail, report, reasons and history in sequence order
+      description: Return own claim or officer detail, report, reasons and history in sequence order.
+      parameters:
+      - in: path
+        name: claimId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{claimId}/take:
+    post:
+      operationId: takeClaim
+      tags:
+      - Officer
+      summary: Take an unassigned submitted claim
+      description: Take an unassigned submitted claim. Assign the session officer and transition to in_review.
+      parameters:
+      - in: path
+        name: claimId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClaimCommand'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{claimId}/requests:
+    post:
+      operationId: requestInfo
+      tags:
+      - Officer
+      summary: Assigned officer asks one specific question
+      description: Assigned officer asks one specific question. Transition in_review to info_requested.
+      parameters:
+      - in: path
+        name: claimId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Question'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{claimId}/decision:
+    post:
+      operationId: decide
+      tags:
+      - Officer
+      summary: Assigned officer decides from info_requested after the customer has answered
+      description: Assigned officer decides from info_requested after the customer has answered. Require a nonblank
+        reason. Terminal outcome.
+      parameters:
+      - in: path
+        name: claimId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Decide'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{claimId}/garage:
+    post:
+      operationId: assignGarage
+      tags:
+      - Officer
+      summary: Assigned officer assigns one seeded garage while in_review or info_requested
+      description: Assigned officer assigns one seeded garage while in_review or info_requested. One assignment
+        per claim. Record an event.
+      parameters:
+      - in: path
+        name: claimId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Assign'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /claims/{claimId}/requests/{requestId}/reply:
+    post:
+      operationId: reply
+      tags:
+      - Customer
+      summary: Answer the open request on own claim
+      description: Answer the open request on own claim. Keep info_requested and append the customer reply to
+        history. Accept once.
+      parameters:
+      - in: path
+        name: claimId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      - in: path
+        name: requestId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Answer'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Claim'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /garages:
+    get:
+      operationId: listGarages
+      tags:
+      - Officer
+      summary: List selectable synthetic repairers
+      description: List selectable synthetic repairers.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Actor'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /garage/jobs:
+    get:
+      operationId: listJobs
+      tags:
+      - Garage
+      summary: Show only assigned jobs and only repair-related fields
+      description: Show only assigned jobs and only repair-related fields.
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Job'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /garage/jobs/{claimId}/estimate:
+    post:
+      operationId: addEstimate
+      tags:
+      - Garage
+      summary: Save one repair estimate for an assigned open claim
+      description: Save one repair estimate for an assigned open claim. Integer MYR sen. Append an event and increment
+        claim version without changing claim status.
+      parameters:
+      - in: path
+        name: claimId
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 80
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WriteEstimate'
+      responses:
+        '201':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Job'
+        '400':
+          description: Invalid input or malformed request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing or expired session
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Role or origin forbidden
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Resource missing or outside actor scope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Version, assignment or state conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: Report incomplete or invalid business input
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: claims_session
+  schemas:
+    IncidentType:
+      type: string
+      enum:
+      - collision
+      - windscreen
+    Status:
+      type: string
+      enum:
+      - submitted
+      - in_review
+      - info_requested
+      - approved
+      - rejected
+    Priority:
+      type: string
+      enum:
+      - high
+      - normal
+    Role:
+      type: string
+      enum:
+      - customer
+      - garage
+      - officer
+    Actor:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        role:
+          $ref: '#/components/schemas/Role'
+        label:
+          type: string
+          minLength: 1
+          maxLength: 160
+      required:
+      - id
+      - role
+      - label
+    Policy:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        vehicle:
+          type: string
+          minLength: 1
+          maxLength: 160
+        validFrom:
+          type: string
+          format: date
+        validThrough:
+          type: string
+          format: date
+        collision:
+          type: boolean
+        glass:
+          type: boolean
+        driverRule:
+          type: string
+          enum:
+          - permitted
+          - holder_only
+      required:
+      - id
+      - vehicle
+      - validFrom
+      - validThrough
+      - collision
+      - glass
+      - driverRule
+    Fields:
+      type: object
+      additionalProperties: false
+      properties:
+        policyId:
+          type: string
+          minLength: 1
+          maxLength: 80
+        incidentType:
+          $ref: '#/components/schemas/IncidentType'
+        occurredAt:
+          type: string
+          format: date-time
+        location:
+          type: string
+          minLength: 1
+          maxLength: 160
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        driverName:
+          type: string
+          minLength: 1
+          maxLength: 160
+        driverRelation:
+          type: string
+          enum:
+          - holder
+          - other
+        permission:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          - unknown
+        drivable:
+          type: string
+          enum:
+          - 'yes'
+          - 'no'
+          - unknown
+      required: []
+    Hint:
+      type: object
+      additionalProperties: false
+      properties:
+        result:
+          type: string
+          enum:
+          - possible
+          - unlisted
+          - review
+        explanation:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        ruleIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+        missing:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+      required:
+      - result
+      - explanation
+      - ruleIds
+      - missing
+    Draft:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        version:
+          type: integer
+          minimum: 1
+        fields:
+          $ref: '#/components/schemas/Fields'
+        photoIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        missing:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+        hint:
+          $ref: '#/components/schemas/Hint'
+      required:
+      - id
+      - version
+      - fields
+      - photoIds
+      - missing
+      - hint
+    Event:
+      type: object
+      additionalProperties: false
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+        kind:
+          type: string
+          minLength: 1
+          maxLength: 160
+        actorLabel:
+          type: string
+          minLength: 1
+          maxLength: 160
+        at:
+          type: string
+          format: date-time
+        detail:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        fromStatus:
+          $ref: '#/components/schemas/Status'
+        toStatus:
+          $ref: '#/components/schemas/Status'
+      required:
+      - seq
+      - kind
+      - actorLabel
+      - at
+      - detail
+    Request:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        question:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - id
+      - question
+    Estimate:
+      type: object
+      additionalProperties: false
+      properties:
+        amountSen:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - amountSen
+      - note
+    Summary:
+      type: object
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 80
+        status:
+          $ref: '#/components/schemas/Status'
+        version:
+          type: integer
+          minimum: 1
+        submittedAt:
+          type: string
+          format: date-time
+        priority:
+          $ref: '#/components/schemas/Priority'
+        vehicle:
+          type: string
+          minLength: 1
+          maxLength: 160
+        incidentType:
+          $ref: '#/components/schemas/IncidentType'
+        officerId:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - id
+      - status
+      - version
+      - submittedAt
+      - priority
+      - vehicle
+      - incidentType
+    Claim:
+      type: object
+      additionalProperties: false
+      properties:
+        summary:
+          $ref: '#/components/schemas/Summary'
+        report:
+          $ref: '#/components/schemas/Fields'
+        claimant:
+          type: string
+          minLength: 1
+          maxLength: 160
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/Event'
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/Request'
+        photoIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 80
+        garageId:
+          type: string
+          minLength: 1
+          maxLength: 80
+        estimate:
+          $ref: '#/components/schemas/Estimate'
+      required:
+      - summary
+      - report
+      - claimant
+      - history
+      - requests
+      - photoIds
+    Job:
+      type: object
+      additionalProperties: false
+      properties:
+        claimId:
+          type: string
+          minLength: 1
+          maxLength: 80
+        vehicle:
+          type: string
+          minLength: 1
+          maxLength: 160
+        incidentType:
+          $ref: '#/components/schemas/IncidentType'
+        damageDescription:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        version:
+          type: integer
+          minimum: 1
+        estimate:
+          $ref: '#/components/schemas/Estimate'
+      required:
+      - claimId
+      - vehicle
+      - incidentType
+      - damageDescription
+      - version
+    Error:
+      type: object
+      additionalProperties: false
+      properties:
+        code:
+          type: string
+          enum:
+          - BAD_INPUT
+          - UNAUTHENTICATED
+          - ROLE_FORBIDDEN
+          - NOT_FOUND
+          - STALE_VERSION
+          - INVALID_TRANSITION
+          - INCOMPLETE_REPORT
+          - FILE_TOO_LARGE
+          - UNSUPPORTED_FILE
+          - AI_UNAVAILABLE
+          - CONFLICT
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        fields:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 160
+      required:
+      - code
+      - message
+    Turn:
+      type: object
+      additionalProperties: false
+      properties:
+        role:
+          type: string
+          enum:
+          - user
+          - assistant
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - role
+      - text
+    ChatResult:
+      type: object
+      additionalProperties: false
+      properties:
+        reply:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        action:
+          type: string
+          enum:
+          - ask
+          - open_report
+          - offer_draft
+          - review_report
+        proposedFields:
+          $ref: '#/components/schemas/Fields'
+        hint:
+          $ref: '#/components/schemas/Hint'
+      required:
+      - reply
+      - action
+      - proposedFields
+      - hint
+    DraftPatch:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        fields:
+          $ref: '#/components/schemas/Fields'
+      required:
+      - version
+      - fields
+    ClaimCommand:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+      required:
+      - version
+    Login:
+      type: object
+      additionalProperties: false
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 80
+        password:
+          type: string
+          minLength: 1
+          maxLength: 128
+          format: password
+      required:
+      - username
+      - password
+    ChatInput:
+      type: object
+      additionalProperties: false
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        mode:
+          type: string
+          enum:
+          - guide
+          - prepare
+        draftId:
+          type: string
+          minLength: 1
+          maxLength: 80
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/Turn'
+          maxItems: 12
+      required:
+      - message
+      - mode
+    Register:
+      type: object
+      additionalProperties: false
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        username:
+          type: string
+          minLength: 3
+          maxLength: 40
+          pattern: ^[a-zA-Z0-9._-]+$
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+          format: password
+      required:
+      - displayName
+      - username
+      - password
+    Submit:
+      type: object
+      additionalProperties: false
+      properties:
+        draftId:
+          type: string
+          minLength: 1
+          maxLength: 80
+        version:
+          type: integer
+          minimum: 1
+        reviewConfirmed:
+          type: boolean
+          enum:
+          - true
+      required:
+      - draftId
+      - version
+      - reviewConfirmed
+    Question:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        question:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - version
+      - question
+    Answer:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - version
+      - answer
+    Decide:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        outcome:
+          type: string
+          enum:
+          - approved
+          - rejected
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - version
+      - outcome
+      - reason
+    Assign:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        garageId:
+          type: string
+          minLength: 1
+          maxLength: 80
+      required:
+      - version
+      - garageId
+    WriteEstimate:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        amountSen:
+          type: integer
+          minimum: 1
+        note:
+          type: string
+          minLength: 1
+          maxLength: 2000
+      required:
+      - version
+      - amountSen
+      - note
+    Upload:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+        file:
+          type: string
+          format: binary
+      required:
+      - version
+      - file

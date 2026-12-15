@@ -1,17 +1,31 @@
-<!-- BEGIN:nextjs-agent-rules -->
+## Project instructions
 
-## This is NOT the Next.js you know
+We are building Claims Express, a motor insurance claims app, in this existing Next.js project. The planning documents are in `motor-claims-planning/`. Write application code in the existing project and keep the planning folder for documentation and fixtures.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+### Read before starting a task
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+Start with `motor-claims-planning/README.md`, then read the files relevant to your task.
 
-<!-- END:nextjs-agent-rules -->
+| Task | Reference |
+|---|---|
+| Frontend screens and navigation | `motor-claims-planning/frontend/README-FRONTEND.md` |
+| Backend, authentication and claim workflow | `motor-claims-planning/backend/README-BACKEND.md` |
+| AI chat and report drafting | `motor-claims-planning/ai/README-AI.md` |
+| API routes, payloads and responses | `motor-claims-planning/api/openapi.yaml` |
+| Test cases and expected results | `motor-claims-planning/qa/TEST-CASES.md` |
+| Synthetic accounts, policies and claims | `motor-claims-planning/data/demo.sql` |
 
-<!-- BEGIN:nextjs-agent-upgrade -->
+### Implementation rules
 
-## Next.js upgrade reminders
+- Use the existing Next.js App Router project and npm lockfile. Read the installed Next.js guide relevant to the change before writing code.
+- Use SQLite for application data. Run the app locally and use fictional data throughout.
+- Customers can register and sign in. Use the seeded accounts for garages and claims officers. Derive the role from the authenticated session on the server.
+- Chat is the first screen after customer login. Keep manual reporting, policies and claim tracking accessible from that screen.
+- Keep the policyholder and the actual driver as separate fields. In the main demo, the father owns the policy and his son drove the car.
+- Call the OpenAI API from the server. Chat can explain a coverage hint and prepare a draft. The customer reviews, edits and submits the report. The assigned claims officer makes the decision.
+- Enforce claim transitions on the server and save every status change in the claim history. A garage can submit an estimate for its assigned claim.
+- Check the relevant acceptance cases after each change. Report which tests actually ran and their results.
 
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+### AI working journal
 
-<!-- END:nextjs-agent-upgrade -->
+At the end of each task, include a short, copy-ready journal entry in your reply. Record what we asked, what the AI suggested or changed, and what was verified. Include a team decision and its reason when we actually made one. Leave unconfirmed recommendations marked as proposed.
