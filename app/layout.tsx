@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import { AppHeader } from "@/components/AppHeader";
+import { Notifications } from "@/components/Notifications";
 import { SessionProvider } from "@/lib/session";
 import "./globals.css";
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] md:px-6 md:py-8">
             {children}
           </main>
+          <Notifications />
           <footer className="border-t border-slate-200 px-4 py-4 text-center text-xs text-slate-500">
             Claims Express · Demo app. All data is fictional.
           </footer>
