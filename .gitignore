@@ -40,3 +40,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local SQLite database
+/.local/
+
+# local AI working journal
+AI-JOURNAL.md
