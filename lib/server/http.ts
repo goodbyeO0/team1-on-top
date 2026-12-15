@@ -1,4 +1,5 @@
 // Server-only: shared HTTP helpers for route handlers.
+import { unstable_rethrow } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 import type { ApiErrorBody } from "@/lib/types";
@@ -71,6 +72,7 @@ export function handle<A extends unknown[]>(fn: (...args: A) => Promise<Response
       return await fn(...args);
     } catch (err) {
       if (err instanceof HttpError) return err.response;
+      unstable_rethrow(err); // let Next.js internals (e.g. prerender bail-out) through
       console.error(err);
       return apiError(500, "BAD_INPUT", "Something went wrong. Please try again.");
     }

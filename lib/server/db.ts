@@ -5,10 +5,10 @@ import path from "node:path";
 
 export type DB = Database.Database;
 
-const SEED_FILE = path.join(process.cwd(), "motor-claims-planning", "data", "demo.sql");
+const SEED_FILE = path.join(/* turbopackIgnore: true */ process.cwd(), "motor-claims-planning", "data", "demo.sql");
 
 export function dbPath(): string {
-  return path.resolve(process.cwd(), process.env.CLAIMS_DB_PATH || ".local/claims.sqlite");
+  return path.resolve(/* turbopackIgnore: true */ process.cwd(), process.env.CLAIMS_DB_PATH || ".local/claims.sqlite");
 }
 
 /** Open a connection; seed from demo.sql when the file does not exist yet. */
