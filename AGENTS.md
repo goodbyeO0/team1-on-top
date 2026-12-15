@@ -28,4 +28,14 @@ Start with `motor-claims-planning/README.md`, then read the files relevant to yo
 
 ### AI working journal
 
-At the end of each task, include a short, copy-ready journal entry in your reply. Record what we asked, what the AI suggested or changed, and what was verified. Include a team decision and its reason when we actually made one. Leave unconfirmed recommendations marked as proposed.
+We have five team members. Start every journal entry with `Requested by` so we can track who asked the AI for help.
+
+- Use the team member's name or agreed nickname. If their identity is unknown, ask once and reuse it for that conversation. If someone else takes over, use their name for subsequent requests.
+- If another teammate reviews or overrides a suggestion, credit that person separately under `Decision`. Only record a decision and reason they actually gave.
+- At the end of each task, include a short, copy-ready entry in your reply using this format.
+
+**Requested by:** [Team member]
+**Request:** [What they asked the AI to do]
+**AI contribution:** [What the AI suggested or changed]
+**Decision:** [Who accepted, challenged or overrode the suggestion, and why; use “Pending” if undecided]
+**Verification:** [What was checked and the result; use “Not tested” if applicable]
